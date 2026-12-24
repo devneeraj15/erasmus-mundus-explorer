@@ -1,30 +1,36 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Download, FileCheck, Sparkles, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Download, Scale } from "lucide-react";
+import { SaveButton } from "@/components/program-actions";
+import { ProvenanceBadge } from "@/components/program-badges";
+import { DateLeaf, DeadlineLine } from "@/components/program-row";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { ProvenanceBadge, TypeBadge } from "@/components/program-badges";
-import { DeadlineCountdown } from "@/components/deadline-countdown";
-import { useLocalStore } from "@/hooks/use-local-store";
+import { Input, NativeSelect, Textarea } from "@/components/ui/input";
+import { MAX_COMPARE, useLocalStore } from "@/hooks/use-local-store";
+import { useToday } from "@/hooks/use-today";
 import { useTracker } from "@/hooks/use-tracker";
-import { DEMO_IDS, PROGRAM_BY_ID, PROGRAMS } from "@/lib/data";
-import { primaryDeadline } from "@/lib/deadlines";
+import { computeChances } from "@/lib/chances";
+import { PROGRAM_BY_ID } from "@/lib/data";
 import { documentsFor, sopPrompts, type DocStatus, type SopContext } from "@/lib/documents";
+import { sortItems } from "@/lib/explore";
+import { deadlineInfo } from "@/lib/program-info";
 import type { Program } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<DocStatus, string> = { todo: "To do", in_progress: "In progress", ready: "Ready", submitted: "Submitted" };
 const EMPTY_CTX: SopContext = { major: "", experience: "", goal: "" };
 
 export function Tracker() {
-  const { state, addTarget, removeTarget, setDoc, setNote } = useTracker();
+  const { state, setDoc, setNote } = useTracker();
+  const today = useToday();
   const [ctx, setCtx] = useLocalStore<SopContext>("em:sop:v1", EMPTY_CTX);
-  const [pick, setPick] = useState("");
-
-  const targets = state.targets.map((id) => PROGRAM_BY_ID.get(id)).filter((p): p is Program => !!p);
-  const options = useMemo(() => PROGRAMS.filter((p) => !state.targets.includes(p.id)).sort((a, b) => a.acronym.localeCompare(b.acronym)), [state.targets]);
+  const targets = sortItems(
+    state.targets
+      .map((id) => PROGRAM_BY_ID.get(id))
+      .filter((p): p is Program => !!p)
+      .map((p) => ({ p, deadline: deadlineInfo(p, today), chances: computeChances(p, null, today) })),
+    "deadline",
+  ).map(({ p, deadline }) => ({ p, info: deadline }));
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify({ tracker: state, sop: ctx }, null, 2)], { type: "application/json" });
@@ -35,158 +41,142 @@ export function Tracker() {
     URL.revokeObjectURL(a.href);
   };
 
+  if (!targets.length)
+    return (
+      <div className="max-w-xl space-y-5">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">My list</h1>
+        <p className="text-lg">Press Save on any programme to keep it here, with its deadline and a checklist of documents to prepare.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href="/">Find programmes</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/cv-match">Match my CV</Link>
+          </Button>
+        </div>
+      </div>
+    );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Application readiness tracker</h1>
-          <p className="text-sm text-muted-foreground">Saved in this browser only (localStorage). Nothing is uploaded.</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">My list</h1>
+          <p className="text-muted-foreground">Closing soonest first. Saved in this browser only, so it won&apos;t appear on your other devices.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <NativeSelect value={pick} onChange={(e) => setPick(e.target.value)} className="w-64" aria-label="Add programme">
-            <option value="">Add a programme…</option>
-            {options.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.acronym}
-                {DEMO_IDS.includes(p.id) ? " (demo)" : ""}
-              </option>
-            ))}
-          </NativeSelect>
-          <Button
-            disabled={!pick}
-            onClick={() => {
-              addTarget(pick);
-              setPick("");
-            }}
-          >
-            Add
-          </Button>
-          {targets.length > 0 && (
-            <Button variant="outline" onClick={exportJson}>
-              <Download /> Export
+          {targets.length > 1 && (
+            <Button asChild>
+              <Link href={`/compare?ids=${targets.slice(0, MAX_COMPARE).map((t) => t.p.id).join(",")}`}>
+                <Scale /> Compare {targets.length > MAX_COMPARE ? `first ${MAX_COMPARE}` : "these"}
+              </Link>
             </Button>
           )}
+          <Button variant="outline" onClick={exportJson}>
+            <Download /> Download a copy
+          </Button>
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="size-4 text-primary" /> Statement of purpose context
-          </CardTitle>
-          <CardDescription>Used to tailor the writing prompts under each programme. Template-based, nothing is sent anywhere.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label>Your major</Label>
-            <Input value={ctx.major} onChange={(e) => setCtx({ ...ctx, major: e.target.value })} placeholder="e.g. Physics" />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Key experience</Label>
-            <Input value={ctx.experience} onChange={(e) => setCtx({ ...ctx, experience: e.target.value })} placeholder="e.g. thesis on satellite image segmentation" />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Career goal</Label>
-            <Input value={ctx.goal} onChange={(e) => setCtx({ ...ctx, goal: e.target.value })} placeholder="e.g. climate-risk analytics in public agencies" />
-          </div>
-        </CardContent>
-      </Card>
-
-      {!targets.length && (
-        <Card>
-          <CardContent className="space-y-3 py-12 text-center text-muted-foreground">
-            <p>No target programmes yet. Add one above, or use “Track documents” on a programme page.</p>
-            <Button variant="outline" onClick={() => ["deai", "euroculture"].forEach(addTarget)}>
-              Try with two demo programmes
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {targets.map((p) => {
-        const docs = documentsFor(p);
-        const st = state.status[p.id] ?? {};
-        const readyCount = docs.filter((d) => st[d.key] === "ready" || st[d.key] === "submitted").length;
-        const generic = docs.some((d) => !d.fromProgramData);
-        const deadline = primaryDeadline(p);
-        const pct = Math.round((readyCount / docs.length) * 100);
-        return (
-          <Card key={p.id}>
-            <CardHeader className="gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Link href={`/programs/${p.id}`} className="font-semibold hover:underline">
-                    {p.acronym}
-                  </Link>
-                  <TypeBadge type={p.program_type} />
-                  {p.data_quality.sections.documents === "sample" && <ProvenanceBadge source="sample" />}
-                  {generic && <Badge variant="muted">Generic checklist</Badge>}
+      <ul className="divide-y border-y">
+        {targets.map(({ p, info }) => {
+          const docs = documentsFor(p);
+          const st = state.status[p.id] ?? {};
+          const readyCount = docs.filter((d) => st[d.key] === "ready" || st[d.key] === "submitted").length;
+          const sample = p.data_quality.sections.documents === "sample";
+          return (
+            <li key={p.id} className="py-6">
+              <div className="flex gap-4">
+                <DateLeaf info={info} />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h2 className="text-xl font-bold leading-snug">
+                    <Link href={`/programs/${p.id}`} className="underline-offset-4 hover:underline">
+                      {p.name}
+                    </Link>
+                  </h2>
+                  <p className="text-muted-foreground">{p.acronym}</p>
+                  <DeadlineLine info={info} />
                 </div>
-                <div className="flex items-center gap-2 text-sm">
-                  {deadline ? (
-                    <>
-                      <span className="tabular-nums">{deadline}</span> <DeadlineCountdown date={deadline} />
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">Deadline unknown</span>
-                  )}
-                  <Button variant="ghost" size="icon" onClick={() => removeTarget(p.id)} aria-label={`Remove ${p.acronym}`}>
-                    <Trash2 />
-                  </Button>
-                </div>
+                <SaveButton id={p.id} className="hidden sm:inline-flex" />
               </div>
-              <div className="flex items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-                </div>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {readyCount}/{docs.length} ready
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-5 lg:grid-cols-2">
-              <ul className="space-y-2">
-                {docs.map((d) => (
-                  <li key={d.key} className="flex items-start justify-between gap-3 border-b pb-2 text-sm last:border-0">
-                    <div>
-                      <div className="flex items-center gap-1.5 font-medium">
-                        <FileCheck className="size-4 text-muted-foreground" /> {d.label}
-                      </div>
-                      {d.note && <div className="pl-5.5 text-xs text-muted-foreground">{d.note}</div>}
-                    </div>
-                    <NativeSelect
-                      value={st[d.key] ?? "todo"}
-                      onChange={(e) => setDoc(p.id, d.key, e.target.value as DocStatus)}
-                      className="h-8 w-32 text-xs"
-                      aria-label={`${d.label} status`}
-                    >
-                      {(Object.keys(STATUS_LABEL) as DocStatus[]).map((s) => (
-                        <option key={s} value={s}>
-                          {STATUS_LABEL[s]}
-                        </option>
+              <details className="mt-4 sm:ml-20" open={targets.length === 1 || undefined}>
+                <summary>
+                  <span className="font-semibold">Documents and notes</span>
+                  <span className="ml-3 text-muted-foreground">
+                    {readyCount} of {docs.length} documents ready
+                  </span>
+                  <span className="mt-2 block h-2 max-w-md overflow-hidden rounded-full bg-secondary" aria-hidden>
+                    <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${(readyCount / docs.length) * 100}%` }} />
+                  </span>
+                </summary>
+                <div className="mt-5 grid gap-x-12 gap-y-6 lg:grid-cols-2">
+                  <div>
+                    <p className="mb-2 flex flex-wrap items-center gap-2 text-muted-foreground">
+                      {docs.some((d) => !d.fromProgramData) ? "The usual Erasmus Mundus list. Check what this programme asks for." : "What this programme asks for."}
+                      {sample && <ProvenanceBadge source="sample" />}
+                    </p>
+                    <ul className="divide-y border-y">
+                      {docs.map((d) => (
+                        <li key={d.key} className="flex items-center justify-between gap-3 py-2.5">
+                          <div className="min-w-0">
+                            {d.label}
+                            {d.note && <div className="text-sm text-muted-foreground">{d.note}</div>}
+                          </div>
+                          <NativeSelect
+                            value={st[d.key] ?? "todo"}
+                            onChange={(e) => setDoc(p.id, d.key, e.target.value as DocStatus)}
+                            className={cn("w-36 shrink-0", (st[d.key] === "ready" || st[d.key] === "submitted") && "border-good font-semibold text-good")}
+                            aria-label={`${d.label} status`}
+                          >
+                            {(Object.keys(STATUS_LABEL) as DocStatus[]).map((s) => (
+                              <option key={s} value={s}>
+                                {STATUS_LABEL[s]}
+                              </option>
+                            ))}
+                          </NativeSelect>
+                        </li>
                       ))}
-                    </NativeSelect>
-                  </li>
-                ))}
-              </ul>
-              <div className="space-y-3">
-                <div>
-                  <div className="mb-1.5 text-sm font-medium">Tailored SOP prompts</div>
-                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-                    {sopPrompts(p, ctx).map((s) => (
-                      <li key={s}>{s}</li>
-                    ))}
-                  </ol>
+                    </ul>
+                  </div>
+                  <div className="space-y-6">
+                    <label className="grid gap-2">
+                      <span className="font-semibold">Notes</span>
+                      <Textarea value={state.notes[p.id] ?? ""} onChange={(e) => setNote(p.id, e.target.value)} placeholder="Referee names, questions to ask the programme" />
+                    </label>
+                    <div>
+                      <h3 className="font-semibold">Ideas for your motivation letter</h3>
+                      <ol className="mt-2 list-decimal space-y-2 pl-5">
+                        {sopPrompts(p, ctx).map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Notes</Label>
-                  <Textarea value={state.notes[p.id] ?? ""} onChange={(e) => setNote(p.id, e.target.value)} placeholder="Portal login, referee names, questions for the consortium…" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
+                <SaveButton id={p.id} className="mt-5 sm:hidden" />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+
+      <details className="rounded-lg bg-muted p-4">
+        <summary className="font-semibold">Make the motivation letter ideas about you</summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <label className="grid gap-2">
+            <span className="font-semibold">What you studied</span>
+            <Input value={ctx.major} onChange={(e) => setCtx({ ...ctx, major: e.target.value })} placeholder="Physics" />
+          </label>
+          <label className="grid gap-2">
+            <span className="font-semibold">Your best experience</span>
+            <Input value={ctx.experience} onChange={(e) => setCtx({ ...ctx, experience: e.target.value })} placeholder="Thesis on satellite images" />
+          </label>
+          <label className="grid gap-2">
+            <span className="font-semibold">Your career goal</span>
+            <Input value={ctx.goal} onChange={(e) => setCtx({ ...ctx, goal: e.target.value })} placeholder="Climate risk analyst" />
+          </label>
+        </div>
+      </details>
     </div>
   );
 }

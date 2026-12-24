@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { GraduationCap } from "lucide-react";
 import { IMPORTED_ON } from "@/lib/data";
 import { CompareTray } from "@/components/compare-tray";
+import { MobileTabs, SiteHeader } from "@/components/site-nav";
+import { formatDate } from "@/lib/program-info";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,40 +10,25 @@ export const metadata: Metadata = {
   description: "Explore, compare and check eligibility for Erasmus Mundus, MSCA, EIT and other European mobility programmes.",
 };
 
-const NAV = [
-  { href: "/", label: "Explore" },
-  { href: "/about", label: "What is Erasmus?" },
-  { href: "/cv-match", label: "CV Match" },
-  { href: "/compare", label: "Compare" },
-  { href: "/deadlines", label: "Deadlines" },
-  { href: "/eligibility", label: "Eligibility" },
-  { href: "/tracker", label: "Tracker" },
-];
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 font-semibold">
-              <GraduationCap className="size-5 text-primary" />
-              Mobility Explorer
-            </Link>
-            <nav className="flex flex-wrap gap-1 text-sm">
-              {NAV.map((n) => (
-                <Link key={n.href} href={n.href} className="rounded-md px-3 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        </header>
-        <main className="mx-auto max-w-7xl px-4 pb-32 pt-6">{children}</main>
-        <footer className="mx-auto max-w-7xl px-4 pb-28 text-xs text-muted-foreground">
-          Catalogue data imported {IMPORTED_ON}. Not an official EU service. Always confirm requirements and deadlines on each programme&apos;s official website.
+      <body className="min-h-screen overflow-x-clip antialiased">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-sign focus:px-4 focus:py-2 focus:text-sign-ink">
+          Skip to content
+        </a>
+        <SiteHeader />
+        <main id="main" className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:pt-8">
+          {children}
+        </main>
+        <footer className="border-t bg-muted pb-40 lg:pb-24">
+          <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground">
+            This is not an official EU service. Programme data was imported on {formatDate(IMPORTED_ON)}. Always confirm requirements and deadlines on the
+            programme&apos;s own website before you apply.
+          </p>
         </footer>
         <CompareTray />
+        <MobileTabs />
       </body>
     </html>
   );

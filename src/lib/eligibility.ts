@@ -302,3 +302,41 @@ export function evaluate(p: Program, prof: Profile, all: Program[] = []): Evalua
   }
   return { programId: p.id, verdict: verdictFrom(checks), checks, pathways, advisories };
 }
+
+export interface GeneralAnswer {
+  key: "degree" | "english" | "scholarship" | "experience";
+  status: "pass" | "alt" | "fail";
+  title: string;
+  detail: string;
+}
+
+/**
+ * What the general Erasmus Mundus Joint Master rules say about a person,
+ * before looking at any single programme's own requirements.
+ */
+export function generalAnswers(prof: Profile): GeneralAnswer[] {
+  const degree: Record<Profile["degreeLevel"], Omit<GeneralAnswer, "key">> = {
+    bachelor_final_year: { status: "pass", title: "You can usually apply in your final year", detail: "You must finish your degree before the master's starts. Each programme sets the date for proving it." },
+    bachelor: { status: "pass", title: "Your bachelor's degree meets the basic rule", detail: "Each programme also lists the subjects it accepts." },
+    master: { status: "pass", title: "Your degree meets the basic rule", detail: "Having a master's already doesn't stop you from applying." },
+    phd: { status: "pass", title: "Your degree meets the basic rule", detail: "A higher degree doesn't stop you from applying." },
+    other: { status: "alt", title: "Ask whether your qualification counts", detail: "You need a first university degree or something officially recognised as equal to it. Write to the programme before you apply." },
+  };
+  const english: Record<Profile["english"], Omit<GeneralAnswer, "key">> = {
+    ielts: { status: "pass", title: "You have an English test", detail: "Compare your score with each programme's minimum, and check the test will still be valid." },
+    toefl: { status: "pass", title: "You have an English test", detail: "Compare your score with each programme's minimum, and check the test will still be valid." },
+    native: { status: "pass", title: "You may not need an English test", detail: "Many programmes exempt native speakers. Check how each one defines that." },
+    moi: { status: "alt", title: "You may be able to skip the English test", detail: "Some programmes accept a letter from your university saying your degree was taught in English. Others insist on a test." },
+    none: { status: "alt", title: "Book an English test soon", detail: "Most programmes ask for IELTS, TOEFL or similar by the deadline." },
+  };
+  return [
+    { key: "degree", ...degree[prof.degreeLevel] },
+    prof.priorEmjmScholarship
+      ? { key: "scholarship", status: "fail", title: "You can't get a second Erasmus Mundus scholarship", detail: "You can still apply and pay your own way, or ask about other scholarships." }
+      : { key: "scholarship", status: "pass", title: "You can apply for the EU scholarship", detail: "It is open to people from every country who haven't had it before." },
+    { key: "english", ...english[prof.english] },
+    prof.workYears > 0
+      ? { key: "experience", status: "pass", title: "Your experience can help", detail: "Most programmes don't require it, but it can strengthen your application." }
+      : { key: "experience", status: "pass", title: "You usually don't need work experience", detail: "A few programmes ask for it. Projects, internships and volunteering count in your letter." },
+  ];
+}

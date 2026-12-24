@@ -58,7 +58,7 @@ export function competitionPoints(p: Program): { points: number; reason: string 
     if (c.scholarships <= 8) return { points: 7, reason: `Only about ${c.scholarships} scholarships per intake` };
     return { points: 12, reason: `${c.scholarships} scholarships per intake; applicant numbers not published` };
   }
-  return { points: 12, reason: "Applicant numbers not published; assumed as competitive as a typical Erasmus Mundus call" };
+  return { points: 12, reason: "Applicant numbers not published, so we assume typical competition" };
 }
 
 export function computeChances(p: Program, fitScore: number | null, today: string = todayIso()): Chances {
@@ -88,7 +88,7 @@ export function computeChances(p: Program, fitScore: number | null, today: strin
 
   const fitMeasured = fitScore !== null;
   const fit = fitMeasured ? Math.max(0, Math.min(100, fitScore)) : NEUTRAL_FIT;
-  reasons.push(fitMeasured ? `CV fit ${fit}/100 from CV Match` : "CV fit not measured: run CV Match to personalise");
+  reasons.push(fitMeasured ? `CV fit ${fit}/100 from CV Match` : "CV fit not measured. Match your CV to make this personal");
 
   let index = comp.points + Math.round(fit * 0.6);
 

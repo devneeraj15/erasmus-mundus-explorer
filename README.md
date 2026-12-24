@@ -2,24 +2,30 @@
 
 A fast, local-first web app for exploring, comparing and checking eligibility for Erasmus Mundus Joint Masters (EMJM), MSCA Doctoral Networks, EIT Master School programmes, Erasmus Mundus Design Measures (EMDM) and Erasmus+ traineeships.
 
-Built with Next.js 15 (App Router, React 19), TypeScript, Tailwind CSS v4, shadcn/ui-style components, TanStack Table and Lucide icons. All pages are statically generated; personal data (profile, tracker) stays in the browser's `localStorage`.
+Built with Next.js 15 (App Router, React 19), TypeScript, Tailwind CSS v4, shadcn/ui-style components and Lucide icons. All pages are statically generated; personal data (profile, tracker) stays in the browser's `localStorage`.
 
 ## What's in it
 
 | Page | What it does |
 | --- | --- |
-| **Explore** (`/`) | All 199 catalogue programmes in a sortable, searchable table with tier filter cards (EMJM, MSCA, EIT, EMDM, Short-term), field, funding, deadline status, "new for 2027" and "hand-checked only" filters. Pin 2 to 5 programmes to compare. |
-| **Compare** (`/compare`) | Side-by-side matrix: mobility tracks, IELTS/TOEFL thresholds vs MOI waivers, motivation letter length and prompts, reference letters and submission method, application fee, eligibility. Shareable via `?ids=a,b,c`. |
-| **Deadlines** (`/deadlines`) | Known deadlines in date order with a live countdown. |
-| **Eligibility** (`/eligibility`) | Four-step wizard (qualification, background, English, experience). Each programme gets **green** (direct match), **amber** (alternative route: adjacent degree, MOI waiver, ECTS-deficit route), **red**, or **can't tell yet** when the rule isn't recorded. Includes the EMJM 10%-per-nationality advisory and the prior-scholarship rule. |
-| **Tracker** (`/tracker`) | Per-programme document checklist with status, notes, progress bar, JSON export, and statement-of-purpose prompts tailored from each programme's pillars, mobility countries and stated prompts. |
-| **Programme page** (`/programs/[id]`) | Every field of the unified schema, with a provenance badge per section. |
+| **Find programmes** (`/`) | Search all 199 programmes, pick a closing month from the bar chart, a subject or a scholarship filter, and sort by deadline, "My chances" or name. Filters are kept in the URL. |
+| **Deadlines** (`/deadlines`) | Every known date grouped by month and day, for all programmes, those with a scholarship, or your own list. |
+| **Match my CV** (`/cv-match`) | Reads a CV in the browser and suggests the 5 closest programmes. |
+| **Can I apply?** (`/eligibility`) | Four short steps, then what the general Erasmus Mundus rules mean for you and the open joint masters in your subject area. The rule-by-rule check (green, amber, red, can't tell) is a preview, because only 11 programmes have rules and those are sample data. |
+| **My list** (`/tracker`) | Saved programmes, soonest deadline first, each with a document checklist, notes and motivation letter ideas. |
+| **Compare** (`/compare`) | 2 to 5 programmes side by side. Rows with no data are hidden until asked for. Shareable via `?ids=a,b,c`. |
+| **What is Erasmus?** (`/about`) | Beginner's guide. |
+| **Programme page** (`/programs/[id]`) | Deadline, funding and chances first, then every known detail. Missing details are listed as things to check on the official site. |
+
+### Design
+
+Colours and type live in `src/app/globals.css`. Yellow (`--sign`) marks dates and saved items, ink blue carries text and actions. The typeface is Atkinson Hyperlegible Next, self-hosted, chosen for legibility. Dark mode follows the system setting. Show facts through `src/lib/program-info.ts` so wording stays the same on every page.
 
 ## Data honesty
 
 The seed is `data/seed/erasmus-mundus-programmes-2026-11-24.csv` (199 rows). It only has acronym, title, type, field, "new for 2027", next deadline, scholarship status, whether the row was hand-checked, and website.
 
-- Anything the CSV doesn't carry is `null` in the schema and shows as **Unknown**. The eligibility engine treats unknown rules as unknown, never as a pass.
+- Anything the CSV doesn't carry is `null` in the schema and is shown as not known, never guessed. The eligibility engine treats unknown rules as unknown, never as a pass.
 - The 11 hand-checked programmes have **sample** enrichment in `data/enrichment/sample-demo-programs.json` so the comparison matrix and eligibility engine can be demonstrated. These values are illustrative, are **not verified**, and are badged **Sample data** everywhere they appear. Partner institutions are generic placeholders ("Sample partner A").
 - Each section of a programme records its provenance (`catalogue`, `hand_checked`, `sample`, `crawler`, `unknown`) in `data_quality.sections`.
 
@@ -47,7 +53,7 @@ data/enrichment/*.json ┘
   - fetches the EACEA catalogue page and reports programmes that are new or missing compared with the seed;
   - visits each programme website (respecting `robots.txt`, 4 concurrent requests, 1.5 s per-host delay), records broken links, and extracts candidate deadlines (classified as scholarship / self-funded / unspecified) and IELTS/TOEFL minimums;
   - writes a review queue to `data/crawl/report-<date>.json`.
-  - With `-- --write-enrichment` it also writes `data/enrichment/crawler-<date>.json` for unambiguous findings on non-hand-checked programmes. These show as **Crawled, unreviewed** in the UI.
+  - With `-- --write-enrichment` it also writes `data/enrichment/crawler-<date>.json` for unambiguous findings on non-hand-checked programmes. These show as **Not reviewed yet** in the UI.
   - Options: `--only deai,cde`, `--skip-sites`, `--catalogue-html saved-page.html`.
 - `.github/workflows/refresh.yml` runs the crawler weekly and uploads the report as a workflow artifact.
 

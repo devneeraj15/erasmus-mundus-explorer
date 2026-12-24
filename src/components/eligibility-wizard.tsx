@@ -1,17 +1,22 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check as CheckIcon, CircleHelp, Compass, TriangleAlert, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, NativeSelect } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { ProvenanceBadge, TypeBadge } from "@/components/program-badges";
+import { ProgramRow } from "@/components/program-row";
+import { SampleNotice } from "@/components/sample-notice";
 import { useLocalStore } from "@/hooks/use-local-store";
+import { useToday } from "@/hooks/use-today";
+import { computeChances } from "@/lib/chances";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { DEMO_IDS, PROGRAM_BY_ID, PROGRAMS } from "@/lib/data";
-import { DEFAULT_PROFILE, evaluate, MAJORS, type CheckStatus, type Evaluation, type Profile, type Verdict } from "@/lib/eligibility";
-import type { ProgramType } from "@/lib/types";
+import { EMPTY_FILTERS, filterItems, filtersToQuery, sortItems } from "@/lib/explore";
+import { deadlineInfo } from "@/lib/program-info";
+import { DEFAULT_PROFILE, evaluate, generalAnswers, MAJORS, type CheckStatus, type Evaluation, type Profile, type Verdict } from "@/lib/eligibility";
 import { cn } from "@/lib/utils";
 
 const VERDICT: Record<Verdict, { label: string; variant: "green" | "amber" | "red" | "muted"; blurb: string }> = {
@@ -22,55 +27,58 @@ const VERDICT: Record<Verdict, { label: string; variant: "green" | "amber" | "re
 };
 
 const STATUS_ICON: Record<CheckStatus, React.ReactNode> = {
-  pass: <CheckIcon className="size-4 text-emerald-600" />,
-  alt: <Compass className="size-4 text-amber-600" />,
-  fail: <X className="size-4 text-red-600" />,
-  unknown: <CircleHelp className="size-4 text-muted-foreground" />,
+  pass: <CheckIcon className="size-5 text-good" />,
+  alt: <Compass className="size-5 text-warn" />,
+  fail: <X className="size-5 text-bad" />,
+  unknown: <CircleHelp className="size-5 text-muted-foreground" />,
 };
 
-const STEPS = ["Qualification", "Background", "English", "Experience"] as const;
+const STEPS = ["Degree", "Subject", "English", "Experience"] as const;
 
 export function EligibilityWizard() {
   const [profile, setProfile] = useLocalStore<Profile>("em:profile:v1", DEFAULT_PROFILE);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
-  const [scope, setScope] = useState<"demo" | "all">("demo");
-  const [tier, setTier] = useState<"" | ProgramType>("");
+  const topRef = useRef<HTMLDivElement>(null);
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setProfile((p) => ({ ...p, [k]: v }));
-
-  const results = useMemo(() => {
-    if (!done) return [];
-    const pool = (scope === "demo" ? DEMO_IDS.map((id) => PROGRAM_BY_ID.get(id)!) : PROGRAMS).filter((p) => !tier || p.program_type === tier);
-    const order: Record<Verdict, number> = { green: 0, amber: 1, unverified: 2, red: 3 };
-    return pool.map((p) => evaluate(p, profile, PROGRAMS)).sort((a, b) => order[a.verdict] - order[b.verdict]);
-  }, [done, scope, tier, profile]);
-
-  const counts = results.reduce<Record<string, number>>((c, r) => ((c[r.verdict] = (c[r.verdict] ?? 0) + 1), c), {});
+  const show = (next: () => void) => {
+    next();
+    topRef.current?.scrollIntoView({ block: "start" });
+  };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <Card className="h-fit lg:sticky lg:top-20">
-        <CardHeader>
-          <CardTitle>Your profile</CardTitle>
-          <CardDescription>Stored only in this browser.</CardDescription>
-          <div className="flex gap-1 pt-2">
+    <div ref={topRef} className="scroll-mt-24 space-y-8">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Can I apply?</h1>
+        <p className="max-w-prose text-lg text-muted-foreground">
+          {done ? "Here is what the general Erasmus Mundus rules mean for you." : "Answer four short steps. Your answers stay in this browser."}
+        </p>
+      </div>
+
+      {done ? (
+        <Results profile={profile} onEdit={() => show(() => { setStep(0); setDone(false); })} />
+      ) : (
+        <form
+          className="max-w-xl space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            show(() => (step < STEPS.length - 1 ? setStep(step + 1) : setDone(true)));
+          }}
+        >
+          <ol className="grid grid-cols-4 gap-2">
             {STEPS.map((s, i) => (
-              <button
-                key={s}
-                onClick={() => setStep(i)}
-                className={cn("h-1.5 flex-1 rounded-full", i <= step ? "bg-primary" : "bg-muted")}
-                aria-label={`Step ${i + 1}: ${s}`}
-              />
+              <li key={s}>
+                <button type="button" onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className={cn("w-full text-left text-sm", i === step ? "font-bold" : "text-muted-foreground")}>
+                  <span className={cn("mb-1.5 block h-2 rounded-full", i <= step ? "bg-sign" : "bg-secondary")} />
+                  {s}
+                </button>
+              </li>
             ))}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            Step {step + 1} of {STEPS.length}: {STEPS[step]}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
+          </ol>
+          <div className="space-y-5">
           {step === 0 && (
             <>
-              <Field label="Current qualification">
+              <Field label="What is your highest qualification?">
                 <NativeSelect value={profile.degreeLevel} onChange={(e) => set("degreeLevel", e.target.value as Profile["degreeLevel"])}>
                   <option value="bachelor_final_year">Bachelor, final year</option>
                   <option value="bachelor">Bachelor, completed</option>
@@ -79,26 +87,26 @@ export function EligibilityWizard() {
                   <option value="other">Other / non-standard qualification</option>
                 </NativeSelect>
               </Field>
-              <Field label="Degree credits (ECTS equivalent)">
+              <Field label="How long was your degree?">
                 <NativeSelect value={profile.degreeEcts ?? ""} onChange={(e) => set("degreeEcts", e.target.value ? Number(e.target.value) : null)}>
                   <option value="">Don&apos;t know</option>
-                  <option value="180">180 (3-year degree)</option>
-                  <option value="210">210 (3.5-year degree)</option>
-                  <option value="240">240 (4-year degree)</option>
-                  <option value="300">300+ (5-year / integrated)</option>
+                  <option value="180">3 years (about 180 ECTS)</option>
+                  <option value="210">3.5 years (about 210 ECTS)</option>
+                  <option value="240">4 years (about 240 ECTS)</option>
+                  <option value="300">5 years or more (300+ ECTS)</option>
                 </NativeSelect>
               </Field>
-              <Field label="Country of graduation">
+              <Field label="Where did you study?">
                 <CountrySelect value={profile.graduationCountry} onChange={(v) => set("graduationCountry", v)} />
               </Field>
-              <Field label="Nationality">
+              <Field label="What is your nationality?">
                 <CountrySelect value={profile.nationality} onChange={(v) => set("nationality", v)} />
               </Field>
             </>
           )}
           {step === 1 && (
             <>
-              <Field label="Academic major">
+              <Field label="What did you study?">
                 <NativeSelect value={profile.major} onChange={(e) => set("major", e.target.value)}>
                   {Object.keys(MAJORS)
                     .sort()
@@ -107,7 +115,7 @@ export function EligibilityWizard() {
                     ))}
                 </NativeSelect>
               </Field>
-              <Field label="Grade band" hint="Not used to rule you out: few programmes publish a GPA cut-off.">
+              <Field label="What were your grades like?" hint="This never rules you out. Few programmes publish a minimum grade.">
                 <NativeSelect value={profile.gradeBand} onChange={(e) => set("gradeBand", e.target.value as Profile["gradeBand"])}>
                   <option value="unknown">Prefer not to say</option>
                   <option value="top">Top 10% / First class / ≥ 3.7 GPA</option>
@@ -120,17 +128,17 @@ export function EligibilityWizard() {
           )}
           {step === 2 && (
             <>
-              <Field label="English status">
+              <Field label="How can you prove your English?">
                 <NativeSelect value={profile.english} onChange={(e) => set("english", e.target.value as Profile["english"])}>
-                  <option value="ielts">Have IELTS</option>
-                  <option value="toefl">Have TOEFL iBT</option>
+                  <option value="ielts">I have an IELTS score</option>
+                  <option value="toefl">I have a TOEFL iBT score</option>
                   <option value="moi">No test, but my degree was taught in English</option>
-                  <option value="native">Native speaker</option>
-                  <option value="none">No test yet</option>
+                  <option value="native">I am a native speaker</option>
+                  <option value="none">I have no test yet</option>
                 </NativeSelect>
               </Field>
               {(profile.english === "ielts" || profile.english === "toefl") && (
-                <Field label={profile.english === "ielts" ? "IELTS overall" : "TOEFL iBT total"}>
+                <Field label={profile.english === "ielts" ? "Your overall IELTS score" : "Your total TOEFL iBT score"}>
                   <Input
                     type="number"
                     step={profile.english === "ielts" ? 0.5 : 1}
@@ -145,74 +153,109 @@ export function EligibilityWizard() {
           )}
           {step === 3 && (
             <>
-              <Field label="Years of relevant work or research experience">
+              <Field label="How many years of related work or research do you have?">
                 <Input type="number" min={0} max={40} value={profile.workYears} onChange={(e) => set("workYears", Number(e.target.value) || 0)} />
               </Field>
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2">
                 <input type="checkbox" className="mt-0.5" checked={profile.priorEmjmScholarship} onChange={(e) => set("priorEmjmScholarship", e.target.checked)} />
                 I have already received an Erasmus Mundus Joint Master scholarship
               </label>
             </>
           )}
-          <div className="flex justify-between gap-2 pt-2">
-            <Button variant="ghost" size="sm" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
-              Back
-            </Button>
-            {step < STEPS.length - 1 ? (
-              <Button size="sm" onClick={() => setStep((s) => s + 1)}>
-                Next
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => setDone(true)}>
-                Evaluate
+          </div>
+          <div className="flex gap-2">
+            {step > 0 && (
+              <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>
+                Back
               </Button>
             )}
+            <Button type="submit">{step < STEPS.length - 1 ? "Next" : "See my result"}</Button>
           </div>
-        </CardContent>
-      </Card>
-
-      <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Eligibility & alternative pathways</h1>
-          <p className="text-sm text-muted-foreground">
-            Green is a direct match, amber means a route exists through a waiver or adjacent degree. When a programme&apos;s rule isn&apos;t recorded the check says so,
-            rather than guessing.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <NativeSelect value={scope} onChange={(e) => setScope(e.target.value as "demo" | "all")} className="w-auto max-w-full">
-            <option value="demo">Demo programmes ({DEMO_IDS.length}, with sample requirements)</option>
-            <option value="all">All {PROGRAMS.length} programmes</option>
-          </NativeSelect>
-          <NativeSelect value={tier} onChange={(e) => setTier(e.target.value as ProgramType | "")} className="w-auto">
-            <option value="">All tiers</option>
-            <option value="EMJM">EMJM</option>
-            <option value="EIT">EIT</option>
-            <option value="MSCA">MSCA</option>
-            <option value="EMDM">EMDM</option>
-            <option value="SHORT_TERM">Short-term</option>
-          </NativeSelect>
-          {done && (
-            <div className="flex flex-wrap gap-1.5">
-              {(Object.keys(VERDICT) as Verdict[]).map((v) =>
-                counts[v] ? (
-                  <Badge key={v} variant={VERDICT[v].variant}>
-                    {counts[v]} {VERDICT[v].label.toLowerCase()}
-                  </Badge>
-                ) : null,
-              )}
-            </div>
-          )}
-        </div>
-        {!done ? (
-          <Card>
-            <CardContent className="py-12 text-center text-muted-foreground">Fill in the four steps and press Evaluate.</CardContent>
-          </Card>
-        ) : (
-          results.map((r) => <ResultCard key={r.programId} r={r} />)
-        )}
-      </div>
+        </form>
+      )}
     </div>
+  );
+}
+
+function Results({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
+  const today = useToday();
+  const field = MAJORS[profile.major];
+  const matches = useMemo(() => {
+    const items = PROGRAMS.map((p) => ({ p, deadline: deadlineInfo(p, today), chances: computeChances(p, null, today) }));
+    return sortItems(filterItems(items, { ...EMPTY_FILTERS, field, openOnly: true, type: "EMJM", funding: profile.priorEmjmScholarship ? "" : "scholarship" }), "deadline");
+  }, [field, today, profile.priorEmjmScholarship]);
+  const query = filtersToQuery({ ...EMPTY_FILTERS, field, openOnly: true, type: "EMJM", funding: profile.priorEmjmScholarship ? "" : "scholarship" });
+
+  return (
+    <>
+      <section className="space-y-4">
+        <ul className="grid gap-x-10 gap-y-5 md:grid-cols-2">
+          {generalAnswers(profile).map((a) => (
+            <li key={a.key} className="flex gap-3">
+              <span className="mt-1">{STATUS_ICON[a.status]}</span>
+              <div>
+                <h2 className="text-lg font-bold">{a.title}</h2>
+                <p className="text-muted-foreground">{a.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Button variant="outline" onClick={onEdit}>
+          Change my answers
+        </Button>
+      </section>
+
+      <section>
+        <h2 className="text-2xl font-bold">
+          {matches.length} joint masters in {field} you could look at
+        </h2>
+        <p className="mt-1 max-w-prose text-muted-foreground">
+          These match the subject area of {profile.major}, haven&apos;t closed
+          {!profile.priorEmjmScholarship && " and list a scholarship"}. Each programme decides which degrees it accepts, so check its site.
+        </p>
+        <ul className="divide-y">
+          {matches.slice(0, 5).map((m) => (
+            <ProgramRow key={m.p.id} p={m.p} today={today} />
+          ))}
+        </ul>
+        {matches.length > 5 && (
+          <Button asChild>
+            <Link href={`/?${query}`}>See all {matches.length}</Link>
+          </Button>
+        )}
+      </section>
+
+      <DetailedCheck profile={profile} />
+    </>
+  );
+}
+
+/** Rule-by-rule check. Only the demo programmes have recorded requirements, and those are sample data. */
+function DetailedCheck({ profile }: { profile: Profile }) {
+  const [scope, setScope] = useState<"demo" | "all">("demo");
+  const results = useMemo(() => {
+    const pool = scope === "demo" ? DEMO_IDS.map((id) => PROGRAM_BY_ID.get(id)!) : PROGRAMS;
+    const order: Record<Verdict, number> = { green: 0, amber: 1, unverified: 2, red: 3 };
+    return pool.map((p) => evaluate(p, profile, PROGRAMS)).sort((a, b) => order[a.verdict] - order[b.verdict]);
+  }, [scope, profile]);
+
+  return (
+    <details className="border-t pt-5">
+      <summary className="text-lg font-bold">Preview the rule-by-rule check</summary>
+      <div className="mt-4 space-y-4">
+        <SampleNotice>
+          This check compares you with each programme&apos;s own rules. So far only {DEMO_IDS.length} programmes have rules recorded, and those are made-up examples. Use it to
+          see how the check works, not to decide where to apply.
+        </SampleNotice>
+        <NativeSelect value={scope} onChange={(e) => setScope(e.target.value as "demo" | "all")} className="max-w-md" aria-label="Programmes to check">
+          <option value="demo">{DEMO_IDS.length} example programmes</option>
+          <option value="all">All {PROGRAMS.length} programmes (most can&apos;t be checked yet)</option>
+        </NativeSelect>
+        {results.map((r) => (
+          <ResultCard key={r.programId} r={r} />
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -220,7 +263,7 @@ function ResultCard({ r }: { r: Evaluation }) {
   const p = PROGRAM_BY_ID.get(r.programId)!;
   const v = VERDICT[r.verdict];
   return (
-    <Card className={cn(r.verdict === "green" && "border-emerald-300", r.verdict === "amber" && "border-amber-300")}>
+    <Card>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -238,7 +281,7 @@ function ResultCard({ r }: { r: Evaluation }) {
       <CardContent className="space-y-3">
         <ul className="space-y-1.5">
           {r.checks.map((c) => (
-            <li key={c.key} className="flex items-start gap-2 text-sm">
+            <li key={c.key} className="flex items-start gap-2">
               <span className="mt-0.5">{STATUS_ICON[c.status]}</span>
               <span className="flex-1">
                 <span className="font-medium">{c.label}:</span> {c.detail}
@@ -250,7 +293,7 @@ function ResultCard({ r }: { r: Evaluation }) {
         {r.advisories.length > 0 && (
           <div className="space-y-2 rounded-lg bg-muted/60 p-3 text-sm">
             <div className="flex items-center gap-1.5 font-medium">
-              <TriangleAlert className="size-4" /> Strategic advisory
+              <TriangleAlert className="size-4" /> Good to know
             </div>
             {r.advisories.map((a, i) => (
               <div key={i}>
@@ -276,11 +319,11 @@ function ResultCard({ r }: { r: Evaluation }) {
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
+    <label className="grid gap-2">
+      <span className="font-semibold">{label}</span>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+      {hint && <span className="block text-muted-foreground">{hint}</span>}
+    </label>
   );
 }
 
