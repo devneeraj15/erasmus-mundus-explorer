@@ -2,26 +2,20 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors",
-  {
-    variants: {
-      variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "text-foreground",
-        green: "border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-        amber: "border-transparent bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
-        red: "border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
-        blue: "border-transparent bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-        violet: "border-transparent bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-        muted: "border-dashed text-muted-foreground",
-        sample: "border-amber-400 border-dashed bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300",
-      },
+const badgeVariants = cva("inline-flex items-center gap-1 rounded border px-2 py-0.5 text-sm font-semibold whitespace-nowrap", {
+  variants: {
+    variant: {
+      secondary: "border-transparent bg-secondary text-secondary-foreground",
+      outline: "text-foreground",
+      green: "border-good text-good",
+      amber: "border-warn text-warn",
+      red: "border-bad text-bad",
+      muted: "border-dashed border-input text-muted-foreground",
+      sample: "border-dashed border-warn text-warn",
     },
-    defaultVariants: { variant: "default" },
   },
-);
+  defaultVariants: { variant: "secondary" },
+});
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof badgeVariants> {}
 

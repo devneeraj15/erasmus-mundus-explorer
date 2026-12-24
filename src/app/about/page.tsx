@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeEuro, CalendarClock, ExternalLink, FileCheck2, Globe2, GraduationCap, Plane, Users } from "lucide-react";
+import { BadgeEuro, CalendarClock, ExternalLink, FileCheck2, Globe2, GraduationCap, Plane, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { PROGRAMS } from "@/lib/data";
@@ -53,18 +53,17 @@ export default function AboutPage() {
   const emjmCount = PROGRAMS.filter((p) => p.program_type === "EMJM").length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
+    <div className="max-w-4xl space-y-12">
       <section className="space-y-4">
-        <p className="text-sm font-medium text-primary">Beginner&apos;s guide</p>
-        <h1 className="text-3xl font-semibold tracking-tight">What is Erasmus Mundus?</h1>
-        <p className="text-lg text-muted-foreground">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">What is Erasmus Mundus?</h1>
+        <p className="max-w-prose text-lg">
           Erasmus Mundus Joint Masters are master&apos;s degrees run together by several universities in different countries and funded by the European
           Union. You study in at least two countries, graduate with a joint or multiple degree, and the best applicants each year receive a full EU
           scholarship.
         </p>
         <div className="flex flex-wrap gap-2">
           <Link href="/cv-match" className={cn(buttonVariants())}>
-            Match my CV to programmes <ArrowRight className="size-4" />
+            Match my CV
           </Link>
           <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
             Browse {emjmCount} Joint Masters
@@ -72,7 +71,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
         <Fact icon={<GraduationCap className="size-5" />} title="One master's, several universities">
           Programmes last 1 to 2 years (60, 90 or 120 ECTS) and are delivered by a consortium of universities, often with companies and research centres as
           partners.
@@ -90,9 +89,8 @@ export default function AboutPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Who can apply?</h2>
-        <Card>
-          <CardContent className="space-y-2 p-5 text-sm">
+        <h2 className="text-2xl font-bold">Who can apply?</h2>
+        <div className="max-w-prose space-y-2">
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <span className="font-medium">A first university degree:</span> a bachelor&apos;s degree (or an equivalent qualification recognised in the
@@ -112,30 +110,29 @@ export default function AboutPage() {
             <p className="pt-2 text-muted-foreground">
               Want a quick read on where you stand?{" "}
               <Link href="/eligibility" className="font-medium text-primary hover:underline">
-                Try the eligibility checker
+                Check if you can apply
               </Link>
               .
             </p>
-          </CardContent>
-        </Card>
+          </div>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">How to apply, step by step</h2>
-        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <h2 className="text-2xl font-bold">How to apply, step by step</h2>
+        <ol className="grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="flex gap-3 rounded-xl border bg-card p-4">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{i + 1}</span>
+            <li key={s.title} className="flex gap-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sign text-lg font-bold text-sign-ink">{i + 1}</span>
               <div className="space-y-1">
-                <p className="font-medium">{s.title}</p>
-                <p className="text-sm text-muted-foreground">{s.body}</p>
+                <h3 className="text-lg font-bold">{s.title}</h3>
+                <p className="text-muted-foreground">{s.body}</p>
               </div>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
         <Fact icon={<CalendarClock className="size-5" />} title="When to apply">
           Most programmes open applications in the autumn and close between October and March for studies starting the following September. Scholarship
           deadlines are often earlier than self-funded ones.{" "}
@@ -158,15 +155,14 @@ export default function AboutPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Common questions</h2>
-        <div className="divide-y rounded-xl border bg-card">
+        <h2 className="text-2xl font-bold">Common questions</h2>
+        <div className="divide-y border-y">
           {FAQ.map((f) => (
-            <details key={f.q} className="group p-4">
-              <summary className="cursor-pointer list-none font-medium marker:hidden">
-                <span className="mr-2 inline-block text-muted-foreground transition-transform group-open:rotate-90">›</span>
+            <details key={f.q} className="py-4">
+              <summary className="text-lg font-semibold">
                 {f.q}
               </summary>
-              <p className="mt-2 pl-5 text-sm text-muted-foreground">{f.a}</p>
+              <p className="mt-2 max-w-prose text-muted-foreground">{f.a}</p>
             </details>
           ))}
         </div>
@@ -176,7 +172,7 @@ export default function AboutPage() {
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Official sources</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
+        <CardContent className="space-y-2">
           <p className="text-muted-foreground">
             This page is a plain-language summary of the Erasmus+ rules, not an official EU text. Amounts and rules can change with each call, and each
             programme adds its own requirements, so always confirm on the official pages:
@@ -201,12 +197,11 @@ export default function AboutPage() {
 
 function Fact({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center gap-2 pb-2">
-        <span className="text-primary">{icon}</span>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">{children}</CardContent>
-    </Card>
+    <div className="space-y-1.5">
+      <h3 className="flex items-center gap-2 text-lg font-bold">
+        {icon} {title}
+      </h3>
+      <p className="text-muted-foreground">{children}</p>
+    </div>
   );
 }
