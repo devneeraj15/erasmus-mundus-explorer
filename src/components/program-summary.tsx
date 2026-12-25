@@ -3,19 +3,20 @@ import { ExternalLink } from "lucide-react";
 import { CompareButton, SaveButton } from "@/components/program-actions";
 import { ChancesMeter, DateLeaf, DeadlineLine, FundingLine } from "@/components/program-row";
 import { Button } from "@/components/ui/button";
-import { useLocalStore } from "@/hooks/use-local-store";
 import { useToday } from "@/hooks/use-today";
-import { computeChances, EMPTY_FIT, FIT_STORE_KEY, type FitStore } from "@/lib/chances";
+import Link from "next/link";
+import { useChances } from "@/hooks/use-chances";
+import { nextSteps } from "@/lib/next-steps";
 import { getProgram } from "@/lib/data";
 import { deadlineInfo, formatDate, fundingInfo } from "@/lib/program-info";
 
 /** The three things an applicant asks first: until when, who pays, and is it worth trying. */
 export function ProgramSummary({ id }: { id: string }) {
   const today = useToday();
-  const [fit] = useLocalStore<FitStore>(FIT_STORE_KEY, EMPTY_FIT);
   const p = getProgram(id)!;
   const info = deadlineInfo(p, today);
-  const chances = computeChances(p, fit.saved_on ? (fit.scores[p.id] ?? 0) : null, today);
+  const { chancesFor, profile } = useChances(today);
+  const chances = chancesFor(p);
   const check = p.deadlines.check;
 
   // For these the stored text is our own note about the visit, not something the site says.
@@ -74,6 +75,25 @@ export function ProgramSummary({ id }: { id: string }) {
           {chances.index !== null && <p className="text-sm text-muted-foreground">A score for ordering your shortlist, not a probability.</p>}
         </section>
       </div>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">Your next steps</h2>
+        {profile ? (
+          <ol className="list-decimal space-y-1 pl-5">
+            {nextSteps(p, info, profile).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground">
+            Answer{" "}
+            <Link href="/eligibility" className="font-semibold text-primary underline">
+              Can I apply?
+            </Link>{" "}
+            to see a to-do list for you. Your answers stay in this browser.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

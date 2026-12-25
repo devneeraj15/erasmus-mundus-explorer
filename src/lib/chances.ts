@@ -8,9 +8,14 @@
  *  2. Competition (0-40 points): from published intake numbers when the
  *     programme states them, otherwise a cautious default.
  *  3. Fit (0-60 points): the CV Match score for this programme (0-100) x 0.6.
- *     Without a CV, fit is unknown and the index uses a neutral 30.
+ *     Without a CV, the subject in "Can I apply?" sets the fit when it has
+ *     been filled in; otherwise the index uses a neutral 30.
+ *  4. Profile, when filled in: a previous Erasmus Mundus scholarship rules the
+ *     scholarship out (EU rule); the grade band adds or removes a few points
+ *     because selection is merit-based.
  */
 import { deadlineStatus, todayIso } from "./deadlines";
+import { MAJORS, type Profile } from "./eligibility";
 import type { Program } from "./types";
 
 export type ChanceTier = "GOOD" | "POSSIBLE" | "LONG_SHOT" | "NO_SCHOLARSHIP" | "CLOSED" | "NOT_APPLICABLE";
@@ -61,9 +66,28 @@ export function competitionPoints(p: Program): { points: number; reason: string 
   return { points: 12, reason: "Applicant numbers not published, so we assume typical competition" };
 }
 
-export function computeChances(p: Program, fitScore: number | null, today: string = todayIso()): Chances {
+/** Fit (0-100) from the applicant's subject when no CV score exists. */
+export function subjectFit(p: Program, prof: Profile): { fit: number; reason: string } {
+  const cluster = MAJORS[prof.major];
+  if (cluster && cluster === p.discipline_cluster) return { fit: 70, reason: `Your subject (${prof.major}) is in this programme's field` };
+  if (p.discipline_cluster === "Multidisciplinary") return { fit: 55, reason: "Multidisciplinary programme, open to many subjects" };
+  return { fit: 25, reason: `Your subject (${prof.major}) is outside this programme's field (${p.discipline_cluster})` };
+}
+
+export const GRADE_POINTS: Record<Profile["gradeBand"], number> = { top: 8, upper: 4, middle: 0, lower: -6, unknown: 0 };
+
+export function computeChances(p: Program, fitScore: number | null, today: string = todayIso(), profile: Profile | null = null): Chances {
   const check = p.deadlines.check;
   const reasons: string[] = [];
+
+  if (profile?.priorEmjmScholarship && p.program_type === "EMJM") {
+    return {
+      tier: "NO_SCHOLARSHIP",
+      index: null,
+      fitMeasured: false,
+      reasons: ["You've had an Erasmus Mundus scholarship before, and the EU rules allow only one. You can still apply self-funded."],
+    };
+  }
 
   if (check?.status === "NOT_APPLICABLE" || p.program_type === "MSCA" || p.program_type === "SHORT_TERM" || p.program_type === "EMDM") {
     return { tier: "NOT_APPLICABLE", index: null, fitMeasured: false, reasons: ["Not a single degree programme with a scholarship call"] };
@@ -86,11 +110,28 @@ export function computeChances(p: Program, fitScore: number | null, today: strin
   const comp = competitionPoints(p);
   reasons.push(comp.reason);
 
-  const fitMeasured = fitScore !== null;
-  const fit = fitMeasured ? Math.max(0, Math.min(100, fitScore)) : NEUTRAL_FIT;
-  reasons.push(fitMeasured ? `CV fit ${fit}/100 from CV Match` : "CV fit not measured. Match your CV to make this personal");
+  let fit = NEUTRAL_FIT;
+  let fitMeasured = false;
+  if (fitScore !== null) {
+    fit = Math.max(0, Math.min(100, fitScore));
+    fitMeasured = true;
+    reasons.push(`CV fit ${fit}/100 from CV Match`);
+  } else if (profile) {
+    const s = subjectFit(p, profile);
+    fit = s.fit;
+    fitMeasured = true;
+    reasons.push(`${s.reason} (fit ${fit}/100)`);
+  } else {
+    reasons.push("Fit not measured. Match your CV or fill in Can I apply? to make this personal");
+  }
 
   let index = comp.points + Math.round(fit * 0.6);
+
+  const grade = profile ? GRADE_POINTS[profile.gradeBand] : 0;
+  if (grade) {
+    index += grade;
+    reasons.push(`Your grades (${profile!.gradeBand} band) ${grade > 0 ? "+" : ""}${grade}, because selection is merit-based`);
+  }
 
   if (check?.status !== "CONFIRMED" && check?.status !== "ANNUAL_RULE") {
     index -= 5;

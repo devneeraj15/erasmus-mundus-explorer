@@ -8,7 +8,7 @@ Built with Next.js 15 (App Router, React 19), TypeScript, Tailwind CSS v4, shadc
 
 | Page | What it does |
 | --- | --- |
-| **Find programmes** (`/`) | Search all 199 programmes, pick a closing month from the bar chart, a subject or a scholarship filter, and sort by deadline, "My chances" or name. Filters are kept in the URL. |
+| **Find programmes** (`/`) | Search all 215 programmes, pick a closing month from the bar chart, a subject or a scholarship filter, and sort by deadline, "My chances" or name. Filters are kept in the URL. |
 | **Deadlines** (`/deadlines`) | Every known date grouped by month and day, for all programmes, those with a scholarship, or your own list. |
 | **Match my CV** (`/cv-match`) | Reads a CV in the browser and suggests the 5 closest programmes. |
 | **Can I apply?** (`/eligibility`) | Four short steps, then what the general Erasmus Mundus rules mean for you and the open joint masters in your subject area. The rule-by-rule check (green, amber, red, can't tell) is a preview, because only 11 programmes have rules and those are sample data. |
@@ -23,7 +23,7 @@ Colours and type live in `src/app/globals.css`. Yellow (`--sign`) marks dates an
 
 ## Data honesty
 
-The seed is `data/seed/erasmus-mundus-programmes-2026-11-24.csv` (199 rows). It only has acronym, title, type, field, "new for 2027", next deadline, scholarship status, whether the row was hand-checked, and website.
+The seed is `data/seed/erasmus-mundus-programmes-2026-12-25.csv` (215 rows: the 199 from the 24 Nov 2026 export plus 16 found in the EACEA catalogue on 25 Dec 2026). It only has acronym, title, type, field, "new for 2027", next deadline, scholarship status, whether the row was hand-checked, and website.
 
 - Anything the CSV doesn't carry is `null` in the schema and is shown as not known, never guessed. The eligibility engine treats unknown rules as unknown, never as a pass.
 - The 11 hand-checked programmes have **sample** enrichment in `data/enrichment/sample-demo-programs.json` so the comparison matrix and eligibility engine can be demonstrated. These values are illustrative, are **not verified**, and are badged **Sample data** everywhere they appear. Partner institutions are generic placeholders ("Sample partner A").

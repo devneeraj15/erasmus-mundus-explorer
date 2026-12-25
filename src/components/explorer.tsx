@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { useLocalStore } from "@/hooks/use-local-store";
 import { useToday } from "@/hooks/use-today";
-import { computeChances, EMPTY_FIT, FIT_STORE_KEY, type FitStore } from "@/lib/chances";
+import { EMPTY_FIT, FIT_STORE_KEY, type FitStore } from "@/lib/chances";
+import { useChances } from "@/hooks/use-chances";
 import { PROGRAMS } from "@/lib/data";
 import {
   activeFilterCount,
@@ -33,7 +34,8 @@ const TYPES = Object.keys(PROGRAM_TYPE_LABEL) as ProgramType[];
 
 export function Explorer() {
   const today = useToday();
-  const [fit, setFit] = useLocalStore<FitStore>(FIT_STORE_KEY, EMPTY_FIT);
+  const [, setFit] = useLocalStore<FitStore>(FIT_STORE_KEY, EMPTY_FIT);
+  const { chancesFor, fit, profile } = useChances(today);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [limit, setLimit] = useState(PAGE);
   const [showMore, setShowMore] = useState(false);
@@ -59,10 +61,9 @@ export function Explorer() {
       PROGRAMS.map((p) => ({
         p,
         deadline: deadlineInfo(p, today),
-        // A programme with no title overlap gets 0 once a CV has been matched.
-        chances: computeChances(p, fit.saved_on ? (fit.scores[p.id] ?? 0) : null, today),
+        chances: chancesFor(p),
       })),
-    [fit, today],
+    [chancesFor, today],
   );
 
   const shown = useMemo(() => sortItems(filterItems(items, filters), filters.sort), [items, filters]);
@@ -182,7 +183,7 @@ export function Explorer() {
               <X /> Clear filters
             </Button>
           )}
-          <HowItWorks fit={fit} onForget={() => setFit(EMPTY_FIT)} />
+          <HowItWorks fit={fit} hasProfile={!!profile} onForget={() => setFit(EMPTY_FIT)} />
         </div>
 
         {shown.length ? (
@@ -293,7 +294,7 @@ function Toggle({ checked, onChange, children }: { checked: boolean; onChange: (
   );
 }
 
-function HowItWorks({ fit, onForget }: { fit: FitStore; onForget: () => void }) {
+function HowItWorks({ fit, hasProfile, onForget }: { fit: FitStore; hasProfile: boolean; onForget: () => void }) {
   return (
     <details className="w-full sm:ml-auto sm:w-auto sm:open:w-full">
       <summary className="font-semibold text-primary underline underline-offset-4">How dates and “My chances” work</summary>
@@ -304,14 +305,18 @@ function HowItWorks({ fit, onForget }: { fit: FitStore; onForget: () => void }) 
         </p>
         <p>
           <strong>My chances</strong> is a score from 0 to 100 for ordering your shortlist. <strong>It is not a probability</strong>, and it doesn&apos;t know
-          your grades, nationality or references. It adds:
+          your references or how strong your letter is. It adds:
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
             Up to 40 points for competition. If the programme publishes how many people apply and how many get in, 1 in 10 or better earns 32, 1 in 20 earns
             22, 1 in 50 earns 12 and anything tougher 5. With only a scholarship count, 15 or more earns 16 and 8 or fewer earns 7. Otherwise it gets 12.
           </li>
-          <li>Up to 60 points for how well your CV fits the subject. Until you match a CV, everyone gets an average 30.</li>
+          <li>
+            Up to 60 points for how well you fit the subject. A matched CV sets this. Without one, your subject from “Can I apply?” does: 42 points in the
+            programme&apos;s own field, 33 for multidisciplinary programmes, 15 otherwise. With neither, everyone gets an average 30.
+          </li>
+          <li>From your “Can I apply?” answers: top grades add 8, upper grades 4, lower grades take off 6. If you&apos;ve had an Erasmus Mundus scholarship before, joint masters aren&apos;t scored, because you can&apos;t get a second one.</li>
           <li>Minus 5 when the 2027 scholarship call isn&apos;t confirmed on the official site.</li>
         </ul>
         <p>55 or more is a “Good shot”, 35 to 54 is “Possible” and lower is a “Long shot”. Closed programmes and those without a scholarship aren&apos;t scored.</p>
@@ -323,9 +328,25 @@ function HowItWorks({ fit, onForget }: { fit: FitStore; onForget: () => void }) 
                 Forget my CV scores
               </button>
             </>
+          ) : hasProfile ? (
+            <>
+              Your scores use your answers from{" "}
+              <Link href="/eligibility" className="font-semibold text-primary underline">
+                Can I apply?
+              </Link>
+              , kept only in this browser. Matching your CV makes the subject fit more precise:{" "}
+              <Link href="/cv-match" className="font-semibold text-primary underline">
+                match your CV
+              </Link>
+              .
+            </>
           ) : (
             <>
-              To make the score personal,{" "}
+              To make the score personal, answer{" "}
+              <Link href="/eligibility" className="font-semibold text-primary underline">
+                Can I apply?
+              </Link>{" "}
+              or{" "}
               <Link href="/cv-match" className="font-semibold text-primary underline">
                 match your CV
               </Link>{" "}

@@ -9,7 +9,7 @@ import { Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { MAX_COMPARE, useLocalStore } from "@/hooks/use-local-store";
 import { useToday } from "@/hooks/use-today";
 import { useTracker } from "@/hooks/use-tracker";
-import { computeChances } from "@/lib/chances";
+import { useChances } from "@/hooks/use-chances";
 import { PROGRAM_BY_ID } from "@/lib/data";
 import { documentsFor, sopPrompts, type DocStatus, type SopContext } from "@/lib/documents";
 import { sortItems } from "@/lib/explore";
@@ -23,12 +23,13 @@ const EMPTY_CTX: SopContext = { major: "", experience: "", goal: "" };
 export function Tracker() {
   const { state, setDoc, setNote } = useTracker();
   const today = useToday();
+  const { chancesFor } = useChances(today);
   const [ctx, setCtx] = useLocalStore<SopContext>("em:sop:v1", EMPTY_CTX);
   const targets = sortItems(
     state.targets
       .map((id) => PROGRAM_BY_ID.get(id))
       .filter((p): p is Program => !!p)
-      .map((p) => ({ p, deadline: deadlineInfo(p, today), chances: computeChances(p, null, today) })),
+      .map((p) => ({ p, deadline: deadlineInfo(p, today), chances: chancesFor(p) })),
     "deadline",
   ).map(({ p, deadline }) => ({ p, info: deadline }));
 
