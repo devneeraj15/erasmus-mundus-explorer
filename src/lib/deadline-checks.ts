@@ -7,6 +7,7 @@ import type { Competition, DeadlineCheck, DeadlineCheckStatus, Enrichment, Progr
 
 const STATUS_MAP: Record<string, DeadlineCheckStatus> = {
   FOUND: "CONFIRMED",
+  FOUND_GENERAL: "CONFIRMED", // a confirmed date that the site doesn't tie to the scholarship
   NO_SCHOLARSHIP: "NO_SCHOLARSHIP",
   NOT_PUBLISHED: "NOT_PUBLISHED",
   MONTH_ONLY: "NOT_PUBLISHED",
@@ -52,6 +53,8 @@ const COMPETITION: Record<string, Numbers> = {
   CYBERUS: { scholarships: 0, places: 20, applicants: null },
   "QuanTEEM plus": { scholarships: 20, places: null, applicants: null },
   CYBER: { scholarships: null, places: 19, applicants: null },
+  MICROSCOM: { scholarships: 16, places: null, applicants: null },
+  EMSEX: { scholarships: 18, places: 24, applicants: null },
   EPS: { scholarships: 6, places: null, applicants: null },
 };
 
@@ -67,11 +70,15 @@ export interface CheckRow {
   source: string | null;
   quote: string | null;
   stats: string | null;
+  /** Set when the row was carried over from an earlier check because the site couldn't be read again. */
+  checkedOn: string | null;
 }
 
 export function parseCheckLine(line: string): CheckRow {
   const f = line.split("\t");
-  if (f.length !== 7) throw new Error(`Expected 7 tab-separated columns, got ${f.length}: ${line.slice(0, 80)}`);
+  if (f.length !== 7 && f.length !== 8) throw new Error(`Expected 7 or 8 tab-separated columns, got ${f.length}: ${line.slice(0, 80)}`);
+  const checkedOn = dash(f[7]);
+  if (checkedOn && !ISO_DAY.test(checkedOn)) throw new Error(`Bad check date ${checkedOn}`);
   return {
     acronym: f[0].trim(),
     status: f[1].trim(),
@@ -80,6 +87,7 @@ export function parseCheckLine(line: string): CheckRow {
     source: dash(f[4]),
     quote: dash(f[5]),
     stats: dash(f[6]),
+    checkedOn,
   };
 }
 
@@ -89,7 +97,8 @@ export function toCheck(row: CheckRow, checkedOn: string, catalogueDeadline: str
   const date = row.date && (ISO_DAY.test(row.date) || ISO_MONTH.test(row.date)) ? row.date : null;
   if (row.date && !date) throw new Error(`Bad date ${row.date} for ${row.acronym}`);
   let kind: DeadlineCheck["kind"] = null;
-  if (date && status === "CONFIRMED") kind = KIND_OVERRIDE[row.acronym] ?? "scholarship";
+  if (date && row.status === "FOUND_GENERAL") kind = "general";
+  else if (date && status === "CONFIRMED") kind = KIND_OVERRIDE[row.acronym] ?? "scholarship";
   else if (date && status === "NO_SCHOLARSHIP") kind = KIND_OVERRIDE[row.acronym] ?? "self_funded";
   else if (date && status === "ANNUAL_RULE") kind = "scholarship";
   const check: DeadlineCheck = {
@@ -99,7 +108,7 @@ export function toCheck(row: CheckRow, checkedOn: string, catalogueDeadline: str
     intake: row.intake,
     source_url: row.source,
     quote: row.quote,
-    checked_on: checkedOn,
+    checked_on: row.checkedOn ?? checkedOn,
   };
   if (catalogueDeadline && status === "CONFIRMED" && date !== catalogueDeadline) check.catalogue_deadline = catalogueDeadline;
   return check;
@@ -146,7 +155,7 @@ export function buildDeadlineEnrichment(lines: string[], catalogue: Map<string, 
     const nums = COMPETITION[r.acronym];
     const stats = statsByAcronym.get(r.acronym);
     if (nums && stats) {
-      patch.competition = { ...nums, note: stats.note, source_url: stats.source, checked_on: checkedOn };
+      patch.competition = { ...nums, note: stats.note, source_url: stats.source, checked_on: r.checkedOn ?? checkedOn };
       sections.push("competition");
     }
 

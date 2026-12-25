@@ -4,22 +4,24 @@
  *
  *   npx tsx scripts/verify/build-deadline-enrichment.ts data/verification/deadline-checks-2026-11-27.tsv
  *
- * TSV columns: ACRONYM, STATUS, DATE, INTAKE, SOURCE_URL, QUOTE, STATS ("-" = none).
+ * TSV columns: ACRONYM, STATUS, DATE, INTAKE, SOURCE_URL, QUOTE, STATS ("-" = none), and an optional
+ * CHECKED_ON for rows carried over from an earlier check when the site could not be read again.
  * A row with STATUS "STATS" only adds intake numbers from another page.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parse } from "csv-parse/sync";
 import { slugify, type CsvRow } from "../../src/lib/build-data";
 import { buildDeadlineEnrichment } from "../../src/lib/deadline-checks";
 
 const root = resolve(__dirname, "../..");
-const tsvPath = resolve(process.argv[2] ?? join(root, "data/verification/deadline-checks-2026-11-27.tsv"));
+const verDir = join(root, "data/verification");
+const tsvPath = resolve(process.argv[2] ?? join(verDir, readdirSync(verDir).filter((f) => f.endsWith(".tsv")).sort().pop()!));
 const checkedOn = basename(tsvPath).match(/(\d{4}-\d{2}-\d{2})/)?.[1];
 if (!checkedOn) throw new Error("TSV file name must contain the check date (YYYY-MM-DD)");
 
 const seedDir = join(root, "data/seed");
-const seed = join(seedDir, "erasmus-mundus-programmes-2026-11-24.csv");
+const seed = join(seedDir, readdirSync(seedDir).filter((f) => f.endsWith(".csv")).sort().pop()!);
 const csv = parse(readFileSync(seed, "utf8"), { columns: true, bom: true, skip_empty_lines: true, trim: true }) as CsvRow[];
 const catalogue = new Map(csv.map((r) => [slugify(r.Acronym), r]));
 

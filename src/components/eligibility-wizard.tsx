@@ -11,7 +11,7 @@ import { ProgramRow } from "@/components/program-row";
 import { SampleNotice } from "@/components/sample-notice";
 import { useLocalStore } from "@/hooks/use-local-store";
 import { useToday } from "@/hooks/use-today";
-import { computeChances } from "@/lib/chances";
+import { PROFILE_KEY, useChances } from "@/hooks/use-chances";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { DEMO_IDS, PROGRAM_BY_ID, PROGRAMS } from "@/lib/data";
 import { EMPTY_FILTERS, filterItems, filtersToQuery, sortItems } from "@/lib/explore";
@@ -36,7 +36,7 @@ const STATUS_ICON: Record<CheckStatus, React.ReactNode> = {
 const STEPS = ["Degree", "Subject", "English", "Experience"] as const;
 
 export function EligibilityWizard() {
-  const [profile, setProfile] = useLocalStore<Profile>("em:profile:v1", DEFAULT_PROFILE);
+  const [profile, setProfile] = useLocalStore<Profile>(PROFILE_KEY, DEFAULT_PROFILE);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
@@ -179,11 +179,12 @@ export function EligibilityWizard() {
 
 function Results({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
   const today = useToday();
+  const { chancesFor } = useChances(today);
   const field = MAJORS[profile.major];
   const matches = useMemo(() => {
-    const items = PROGRAMS.map((p) => ({ p, deadline: deadlineInfo(p, today), chances: computeChances(p, null, today) }));
+    const items = PROGRAMS.map((p) => ({ p, deadline: deadlineInfo(p, today), chances: chancesFor(p) }));
     return sortItems(filterItems(items, { ...EMPTY_FILTERS, field, openOnly: true, type: "EMJM", funding: profile.priorEmjmScholarship ? "" : "scholarship" }), "deadline");
-  }, [field, today, profile.priorEmjmScholarship]);
+  }, [field, today, profile.priorEmjmScholarship, chancesFor]);
   const query = filtersToQuery({ ...EMPTY_FILTERS, field, openOnly: true, type: "EMJM", funding: profile.priorEmjmScholarship ? "" : "scholarship" });
 
   return (
